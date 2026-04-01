@@ -1,0 +1,144 @@
+# srcs/docker-compose.yml
+
+services:
+  redis:
+    build: ./requirements/redis
+    image: redis:lorey
+    container_name: redis
+    networks:
+      - inception
+    restart: unless-stopped
+
+  ftp:
+    build: ./requirements/ftp
+    image: ftp:lorey
+    container_name: ftp
+    ports:
+      - "21:21"
+      - "40000-40005:40000-40005"
+    volumes:
+      - wp_files:/var/www/html
+    env_file:
+      - .env
+    networks:
+      - inception
+    depends_on:
+      - wordpress
+    restart: unless-stopped
+    secrets:
+      - ftp_password
+
+  static_site:
+    build: ./requirements/static_site
+    image: static_site:lorey
+    container_name: static_site
+    ports:
+      - "8000:8000"
+    networks:
+      - inception
+    restart: unless-stopped
+
+  adminer:
+    build: ./requirements/adminer
+    image: adminer:lorey
+    container_name: adminer
+    ports:
+      - "8080:8080"
+    networks:
+      - inception
+    depends_on:
+      - mariadb
+    restart: unless-stopped
+
+  filebrowser:
+    build: ./requirements/filebrowser
+    image: filebrowser:lorey
+    container_name: filebrowser
+    ports:
+      - "8081:8081"
+    volumes:
+      - wp_files:/var/www/html        # Gives FileBrowser access to the WP files
+    networks:
+      - inception
+    depends_on:
+      - wordpress                     # Ensure WP creates the files first
+    restart: unless-stopped
+
+  nginx:
+    build: ./requirements/nginx             #Path to dockerfile
+    image: nginx:lorey                      #Image name
+    container_name: nginx                   #Contenair name
+    ports:
+      - "443:443"                           #Host port:Containair port
+    volumes:
+      - wp_files:/var/www/html              #static files given by wordpress
+    networks:
+      - inception                           #internal network
+    depends_on:
+      - wordpress                           #ensure worpress starts before nginx
+    restart: unless-stopped                 #restart the container if it crashes
+
+  mariadb:
+    build: ./requirements/mariadb
+    image: mariadb:lorey
+    container_name: mariadb
+    volumes:
+      - db_data:/var/lib/mysql            #we want the database to survive a container restart
+    networks:
+      - inception
+    secrets:
+      - db_root_password                  #injetcs the passwords securely
+      - db_password
+    env_file:
+      - .env                              #for DB_NAME and DB_USER
+    restart: unless-stopped
+
+  wordpress:
+    build: ./requirements/wordpress
+    image: wordpress:lorey
+    container_name: wordpress
+    depends_on:
+      - mariadb                           #the db must be up before wordpress
+    volumes:
+      - wp_files:/var/www/html            #files uses by nginx (the website itself)
+    networks:
+      - inception
+    secrets:
+      - db_password                       #to connect to mariadb
+      - credentials                       #cred for wp setup
+      - author_password                   #the second user password
+    env_file:
+      - .env                              #DOMAIN_NAME, DB_NAME, DB_USER
+    restart: unless-stopped
+
+# the persistant data must be in /home/$User/data
+volumes:
+  db_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/lorey/data/mariadb
+  wp_files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/lorey/data/wordpress
+
+networks:
+  inception:                              #allow the container to talk to other (bridge network)
+
+
+# where to look for the secrets
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  credentials:
+    file: ../secrets/credentials.txt
+  author_password:
+    file: ../secrets/author_password.txt
+  ftp_password:
+    file: ../secrets/ftp_password.txt

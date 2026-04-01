@@ -1,0 +1,79 @@
+# srcs/docker-compose.yml
+
+services:
+  nginx:
+    build: ./requirements/nginx             #Path to dockerfile
+    image: nginx:lorey                      #Image name
+    container_name: nginx                   #Contenair name
+    ports:
+      - "443:443"                           #Host port:Containair port
+    volumes:
+      - wp_files:/var/www/html              #static files given by wordpress
+    networks:
+      - inception                           #internal network
+    depends_on:
+      - wordpress                           #ensure worpress starts before nginx
+    restart: unless-stopped                 #restart the container if it crashes
+
+  mariadb:
+    build: ./requirements/mariadb
+    image: mariadb:lorey
+    container_name: mariadb
+    volumes:
+      - db_data:/var/lib/mysql            #we want the database to survive a container restart
+    networks:
+      - inception
+    secrets:
+      - db_root_password                  #injetcs the passwords securely
+      - db_password
+    env_file:
+      - .env                              #for DB_NAME and DB_USER
+    restart: unless-stopped
+
+  wordpress:
+    build: ./requirements/wordpress
+    image: wordpress:lorey
+    container_name: wordpress
+    depends_on:
+      - mariadb                           #the db must be up before wordpress
+    volumes:
+      - wp_files:/var/www/html            #files uses by nginx (the website itself)
+    networks:
+      - inception
+    secrets:
+      - db_password                       #to connect to mariadb
+      - credentials                       #cred for wp setup
+      - author_password                   #the second user password
+    env_file:
+      - .env                              #DOMAIN_NAME, DB_NAME, DB_USER
+    restart: unless-stopped
+
+# the persistant data must be in /home/$User/data
+volumes:
+  db_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/lorey/data/mariadb
+  wp_files:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/lorey/data/wordpress
+
+networks:
+  inception:                              #allow the container to talk to other (bridge network)
+
+
+# where to look for the secrets
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  credentials:
+    file: ../secrets/credentials.txt
+  author_password:
+    file: ../secrets/author_password.txt

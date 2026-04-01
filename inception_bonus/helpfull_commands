@@ -1,0 +1,24 @@
+docker exec -it mariadb mysql -u root/lorey -p
+docker exec -it mariadb bash
+mysql -u root -p
+
+from wordpress
+mysql -h mariadb -u lorey -p
+
+SHOW DATABASES;
+USE wordpress;
+SHOW TABLES;
+DESCRIBE table_name;
+
+SELECT ID, user_login, user_email FROM wp_users;
+CREATE USER 'username'@'localhost' IDENTIFIED BY 'password123';
+
+
+
+
+
+delete
+
+DROP USER 'username'@'localhost';
+DROP TABLE table_name;
+UPDATE table_name SET email = 'new_email@42.fr' WHERE name = 'lorey';

@@ -1,0 +1,8 @@
+# Ignore environment variables
+srcs/.env
+
+# Ignore all secrets
+secrets/
+
+# Ignore Mac OS hidden files (if applicable)
+.DS_Store
